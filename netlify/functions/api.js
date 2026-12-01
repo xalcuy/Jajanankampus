@@ -4,7 +4,7 @@ const db = () => pool || (pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1', port: +process.env.DB_PORT || 3306,
   user: process.env.DB_USER || 'root', password: process.env.DB_PASS || '',
   database: process.env.DB_NAME || 'db_jajanan_mahasiswa', connectionLimit: 3, dateStrings: true,
-  ssl: process.env.DB_SSL ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined }));
+  ssl: process.env.DB_SSL ? { minVersion: 'TLSv1.2', rejectUnauthorized: false } : undefined }));
 const out = (d, s = 200) => ({ statusCode: s, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
 const q = async (sql, a = []) => (await db().query(sql, a))[0];
 
