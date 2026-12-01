@@ -49,7 +49,7 @@ exports.handler = async (e) => {
         let [r] = await c.query('SELECT id_pembeli FROM pembeli WHERE no_wa=?', [b.no_wa]);
         let idb = r[0]?.id_pembeli;
         if (!idb) [r] = await c.query('INSERT INTO pembeli(nama_pembeli,fakultas,no_wa)VALUES(?,?,?)', [b.nama, b.fakultas || '-', b.no_wa]), idb = r.insertId;
-        [r] = await c.query('INSERT INTO pesanan(tgl_pesanan,metode_bayar,lokasi_ambil,status_pesanan,id_pembeli)VALUES(CURDATE(),?,?,"Menunggu",?)', [b.metode, b.lokasi, idb]);
+        [r] = await c.query('INSERT INTO pesanan(tgl_pesanan,metode_bayar,lokasi_ambil,status_pesanan,id_pembeli)VALUES(CURDATE(),?,?,'Menunggu',?)', [b.metode, b.lokasi, idb]);
         const po = r.insertId;
         for (const it of b.items) {
           const [[x]] = await c.query('SELECT harga,stok,nama_produk FROM produk WHERE id_produk=? FOR UPDATE', [it.id]);
