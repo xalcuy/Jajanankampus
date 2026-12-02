@@ -17,17 +17,18 @@ exports.handler = async (e) => {
     if (m === 'GET' && p === 'meta') return out({
       kategori: await q('SELECT * FROM kategori'), penjual: await q('SELECT id_penjual,nama_penjual,jenis_penjual,fakultas FROM penjual') });
 
+    // p.* sudah ikut membawa kolom gambar
     if (m === 'GET' && p === 'produk') return out(await q(
       `SELECT p.*,k.nama_kategori,s.nama_penjual,s.jenis_penjual,s.fakultas,s.no_wa wa_penjual FROM produk p
        JOIN kategori k USING(id_kategori) JOIN penjual s USING(id_penjual) ORDER BY p.id_produk`));
 
     if (m === 'POST' && p === 'produk') { admin();
-      await q('INSERT INTO produk(nama_produk,deskripsi_produk,harga,stok,status_produk,id_penjual,id_kategori)VALUES(?,?,?,?,?,?,?)',
-        [b.nama_produk, b.deskripsi_produk || '-', b.harga, b.stok, b.status_produk, b.id_penjual, b.id_kategori]);
+      await q('INSERT INTO produk(nama_produk,deskripsi_produk,harga,stok,status_produk,id_penjual,id_kategori,gambar)VALUES(?,?,?,?,?,?,?,?)',
+        [b.nama_produk, b.deskripsi_produk || '-', b.harga, b.stok, b.status_produk, b.id_penjual, b.id_kategori, b.gambar || null]);
       return out({ ok: 1 }, 201); }
 
     if (m === 'PUT' && p === 'produk') { admin();
-      await q('UPDATE produk SET harga=?,stok=?,status_produk=? WHERE id_produk=?', [b.harga, b.stok, b.status_produk, id]);
+      await q('UPDATE produk SET harga=?,stok=?,status_produk=?,gambar=? WHERE id_produk=?', [b.harga, b.stok, b.status_produk, b.gambar || null, id]);
       return out({ ok: 1 }); }
 
     if (m === 'GET' && p === 'pesanan') {
