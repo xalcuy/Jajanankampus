@@ -10,6 +10,15 @@ async function api(u, o = {}) {
 const toast = (t, err) => { const e = $('#toast'); e.textContent = t; e.className = 'on' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => e.className = '', 2800); };
 const tryDo = async f => { try { await f(); } catch (e) { toast(e.message, 1); } };
 
+/* Foto produk: file ada di folder images/, namanya disimpan di kolom produk.gambar.
+   Kalau gambar kosong atau file tidak ketemu, otomatis balik ke emoji kategori. */
+const pic = p => {
+  const em = EM[p.id_kategori] || '🍽️';
+  return p.gambar
+    ? `<img class="thumb" src="images/${encodeURIComponent(p.gambar)}" alt="${p.nama_produk}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="em" hidden>${em}</span>`
+    : `<span class="em">${em}</span>`;
+};
+
 function nav() {
   const t = [['katalog', 'Katalog'], ['pesanan', 'Pesanan saya']].concat(key ? [['dashboard', 'Dashboard'], ['kelola', 'Kelola']] : []);
   $('#nav').innerHTML = t.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" onclick="go('${k}')">${l}</button>`).join('') +
@@ -35,7 +44,7 @@ async function katalog() {
 function grid() {
   const l = P.filter(p => p.nama_produk.toLowerCase().includes(F.q.toLowerCase()) && (!F.k || p.id_kategori == F.k) && (!F.j || p.jenis_penjual === F.j));
   $('#grid').innerHTML = l.map(p => { const out = p.stok <= 0, po = p.status_produk === 'Pre-order';
-    return `<article class="card"><div class="row"><span class="em">${EM[p.id_kategori] || '🍽️'}</span><span class="tag ${out ? 'habis' : po ? 'po' : ''}">${out ? 'Habis' : po ? 'Pre-order' : 'Tersedia'}</span></div>
+    return `<article class="card"><div class="pic ${out ? 'habis' : ''}">${pic(p)}<span class="tag ${out ? 'habis' : po ? 'po' : ''}">${out ? 'Habis' : po ? 'Pre-order' : 'Tersedia'}</span></div>
     <h3>${p.nama_produk}</h3><small>${p.deskripsi_produk}</small>
     <div><span class="tag ${p.jenis_penjual === 'Organisasi' ? 'org' : ''}">${p.jenis_penjual === 'Organisasi' ? 'Danusan' : 'Mahasiswa'}</span> <small>${p.nama_penjual} · ${p.fakultas.replace('Fakultas ', 'F. ')}</small></div>
     <div class="meter ${p.stok < 30 ? 'low' : ''}"><i style="width:${Math.min(100, p.stok * 2)}%"></i></div><small>${po ? 'Kuota' : 'Stok'} tersisa ${p.stok}</small>
@@ -81,16 +90,18 @@ const dashboard = () => tryDo(async () => { const d = await api('rekap'), tot = 
 
 /* FITUR 5: Kelola produk, stok, & status pesanan (admin) */
 const kelola = () => tryDo(async () => { const o = await api('pesanan');
-  $('#view').innerHTML = `<h2>Kelola produk & stok</h2><div class="wrap"><table class="tbl"><tr><th>Produk</th><th>Harga</th><th>Stok</th><th>Status</th><th></th></tr>${P.map(p => `<tr><td>${p.nama_produk}</td>
+  $('#view').innerHTML = `<h2>Kelola produk & stok</h2><div class="wrap"><table class="tbl"><tr><th>Produk</th><th>Harga</th><th>Stok</th><th>Status</th><th>File gambar</th><th></th></tr>${P.map(p => `<tr><td>${p.nama_produk}</td>
   <td><input id="h${p.id_produk}" type="number" value="${p.harga}"></td><td><input id="s${p.id_produk}" type="number" value="${p.stok}"></td>
-  <td><select id="t${p.id_produk}">${['Tersedia', 'Pre-order', 'Habis'].map(s => `<option ${s === p.status_produk ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td><button onclick="simpan(${p.id_produk})">Simpan</button></td></tr>`).join('')}</table></div>
+  <td><select id="t${p.id_produk}">${['Tersedia', 'Pre-order', 'Habis'].map(s => `<option ${s === p.status_produk ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+  <td><input id="g${p.id_produk}" placeholder="nama-file.jpg" value="${p.gambar || ''}"></td><td><button onclick="simpan(${p.id_produk})">Simpan</button></td></tr>`).join('')}</table></div>
   <h3 style="margin:1rem 0 .5rem">Tambah produk</h3><div class="form"><input id="an" placeholder="Nama produk"><input id="ad" placeholder="Deskripsi"><input id="ah" type="number" placeholder="Harga"><input id="as" type="number" placeholder="Stok/kuota">
+  <input id="ag" placeholder="File gambar (mis. risol-mayo.jpg)">
   <select id="ap"><option>Tersedia</option><option>Pre-order</option></select><select id="aj">${M.penjual.map(x => `<option value="${x.id_penjual}">${x.nama_penjual}</option>`).join('')}</select>
   <select id="ak">${M.kategori.map(k => `<option value="${k.id_kategori}">${k.nama_kategori}</option>`).join('')}</select><button onclick="tambah()">Tambah produk</button></div>
   <h2 style="margin-top:1.5rem">Status pesanan</h2><div class="wrap"><table class="tbl"><tr><th>#</th><th>Pembeli</th><th>Item</th><th>Total</th><th>Status</th></tr>${o.map(x => `<tr><td>${x.id}</td><td>${x.nama}</td><td>${x.item}</td><td>${rp(x.total)}</td>
   <td><select onchange="ubah(${x.id},this.value)">${STS.map(s => `<option ${s === x.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</table></div>`; });
-const simpan = id => tryDo(async () => { await api('produk/' + id, { method: 'PUT', body: { harga: $('#h' + id).value, stok: $('#s' + id).value, status_produk: $('#t' + id).value } }); await load(); toast('Produk disimpan'); });
-const tambah = () => tryDo(async () => { await api('produk', { method: 'POST', body: { nama_produk: $('#an').value, deskripsi_produk: $('#ad').value, harga: $('#ah').value, stok: $('#as').value, status_produk: $('#ap').value, id_penjual: $('#aj').value, id_kategori: $('#ak').value } }); await load(); toast('Produk ditambahkan'); kelola(); });
+const simpan = id => tryDo(async () => { await api('produk/' + id, { method: 'PUT', body: { harga: $('#h' + id).value, stok: $('#s' + id).value, status_produk: $('#t' + id).value, gambar: $('#g' + id).value.trim() } }); await load(); toast('Produk disimpan'); });
+const tambah = () => tryDo(async () => { await api('produk', { method: 'POST', body: { nama_produk: $('#an').value, deskripsi_produk: $('#ad').value, harga: $('#ah').value, stok: $('#as').value, status_produk: $('#ap').value, id_penjual: $('#aj').value, id_kategori: $('#ak').value, gambar: $('#ag').value.trim() } }); await load(); toast('Produk ditambahkan'); kelola(); });
 const ubah = (id, status) => tryDo(async () => { await api('pesanan/' + id, { method: 'PUT', body: { status } }); toast('Status pesanan #' + id + ' jadi ' + status); });
 
 const load = async () => { [P, M] = await Promise.all([api('produk'), api('meta')]); };
